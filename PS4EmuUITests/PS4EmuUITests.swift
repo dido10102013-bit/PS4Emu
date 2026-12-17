@@ -26,6 +26,27 @@ final class PS4EmuUITests: XCTestCase {
     }
 
     @MainActor
+    func testEmptyLibraryShowsImportAffordance() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["No games yet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Import game"].exists)
+        XCTAssertTrue(app.navigationBars["Library"].exists)
+    }
+
+    @MainActor
+    func testSettingsReportsMissingCore() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No emulator core"].exists)
+        XCTAssertTrue(app.staticTexts["Not available"].exists)
+    }
+
+    @MainActor
     func testLaunchPerformance() throws {
         // This measures how long it takes to launch your application.
         measure(metrics: [XCTApplicationLaunchMetric()]) {

@@ -7,9 +7,15 @@ import SwiftUI
 
 @main
 struct PS4EmuApp: App {
+    @State private var library = GameLibrary()
+    @State private var controllers = ControllerManager()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            LibraryView()
+                .environment(library)
+                .environment(controllers)
+                .tint(AppTheme.accent)
         }
     }
 }

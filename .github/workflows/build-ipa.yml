@@ -1,0 +1,69 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          DEVICE_ID=$(xcrun simctl list devices available \
+            | grep -m1 -E 'iPhone 1[6-9]|iPhone 2[0-9]' \
+            | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          if [ -z "$DEVICE_ID" ]; then
+            echo "No iPhone simulator found; listing what is available:"
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "Using simulator $DEVICE_ID"
+          xcodebuild test \
+            -project PS4Emu.xcodeproj \
+            -scheme PS4Emu \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -only-testing:PS4EmuTests \
+            CODE_SIGNING_ALLOWED=NO
+
+  build-ipa:
+    name: Unsigned .ipa
+    runs-on: macos-15
+    needs: test
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build the .ipa
+        run: |
+          chmod +x scripts/build-ipa.sh
+          scripts/build-ipa.sh "$GITHUB_WORKSPACE/build"
+
+      - name: Verify the .ipa has an app inside
+        run: |
+          unzip -l build/PS4Emu.ipa | head -30
+          unzip -l build/PS4Emu.ipa | grep -q "Payload/PS4Emu.app/PS4Emu" \
+            || { echo "error: the .ipa has no executable inside"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PS4Emu-ipa
+          path: build/PS4Emu.ipa
+          retention-days: 30
+          if-no-files-found: error
